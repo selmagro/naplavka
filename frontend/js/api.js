@@ -104,7 +104,7 @@ export async function deletePart(id) {
 
 /* ---------- Записи ---------- */
 const RECORD_COLS =
-  "id, part_id, quantity, work_date, weight_before, weight_after, weight_gain, note, created_at, " +
+  "id, part_id, quantity, work_date, weight_before, weight_after, total_before, total_after, weight_gain, note, created_at, " +
   "parts!inner(name), work_record_photos(id, storage_path, is_main, created_at)";
 
 // Фільтри: { q, from, to, asc }
@@ -196,13 +196,38 @@ export async function deleteRecord(record) {
 }
 
 /* ---------- Адміністративні дії (Edge Function) ---------- */
+// Прямий fetch (а не functions.invoke), щоб точно контролювати URL, заголовки та помилки.
 export async function callAdmin(action, payload = {}) {
-  const { data, error } = await sb.functions.invoke("admin-users", { body: { action, ...payload } });
-  if (error) {
-    let msg = error.message;
-    try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch { /* ignore */ }
-    if (/Failed to send|fetch/i.test(msg)) msg = "Серверна функція недоступна. Перевірте, що функцію admin-users розгорнуто в Supabase";
-    throw new Error(msg);
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error("Сесія завершилась. Увійдіть знову");
+
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/admin-users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${session.access_token}`,
+        "apikey": SUPABASE_ANON_KEY,
+      },
+      body: JSON.stringify({ action, ...payload }),
+    });
+  } catch (e) {
+    console.error("admin-users: мережева помилка / CORS", e);
+    throw new Error(
+      "Не вдалося звернутися до серверної функції admin-users. Функцію не розгорнуто в Supabase, " +
+      "або немає інтернету. Розгорніть її за інструкцією з файлу ОНОВЛЕННЯ.md і спробуйте знову");
+  }
+
+  let data = null;
+  try { data = await res.json(); } catch { /* тіло не JSON */ }
+
+  if (!res.ok) {
+    if (data?.error) throw new Error(data.error);
+    if (res.status === 404) throw new Error("Функцію admin-users не знайдено в Supabase. Розгорніть її (див. ОНОВЛЕННЯ.md)");
+    if (res.status === 401) throw new Error("Сесія недійсна. Увійдіть знову");
+    if (res.status === 403) throw new Error("Недостатньо прав");
+    throw new Error(data?.message || `Помилка сервера (HTTP ${res.status})`);
   }
   if (data?.error) throw new Error(data.error);
   return data;

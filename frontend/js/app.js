@@ -1,4 +1,4 @@
-// SELM AGRO — точка входу: авторизація, маршрутизація, оболонка
+// Voron Technology — точка входу: авторизація, маршрутизація, оболонка
 import { configured, sb, signIn, loadProfile, errMsg } from "./api.js";
 import { esc, initials, roleLabel } from "./utils.js";
 import { destroyCharts } from "./charts.js";
@@ -32,7 +32,7 @@ function setupLogos() {
   document.querySelectorAll("img.logo-img").forEach((img) => {
     const fallback = () => {
       const s = document.createElement("span");
-      s.className = "wordmark"; s.innerHTML = "SELM <b>AGRO</b>";
+      s.className = "wordmark"; s.innerHTML = "Voron <b>Technology</b>";
       img.replaceWith(s);
     };
     if (img.complete && img.naturalWidth === 0) fallback();
@@ -101,7 +101,7 @@ async function navigate() {
 
   document.querySelectorAll(".nav a[data-route]").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
   $("#topbar-title").textContent = route.title;
-  document.title = `${route.title} — SELM AGRO`;
+  document.title = `${route.title} — Voron Technology`;
   document.body.classList.remove("nav-open");
 
   destroyCharts();

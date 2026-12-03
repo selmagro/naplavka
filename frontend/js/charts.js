@@ -1,4 +1,4 @@
-// Обгортка над Chart.js у стилі SELM AGRO
+// Обгортка над Chart.js у стилі Voron Technology
 const COLORS = {
   orange: "#ff7a1a", green: "#3ecf6e", text: "#a3a3ad", grid: "rgba(255,255,255,0.07)",
 };
