@@ -45,7 +45,7 @@ export async function render(root) {
       const users = await listUsers();
 
       const backup = {
-        application: "SELM AGRO", format_version: 1, created_at: new Date().toISOString(),
+        application: "Voron Technology", format_version: 1, created_at: new Date().toISOString(),
         note: "Паролі в резервну копію не входять. Посилання на фото діють обмежений час; надійний ідентифікатор — storage_path.",
         counts: { parts: parts.length, work_records: records.length, work_record_photos: photos.length, profiles: users.length },
         parts, work_records: records, work_record_photos: photos, profiles: users,
@@ -61,7 +61,7 @@ export async function render(root) {
       const stamp = fileStamp();
       if (!withPhotos) {
         prog(100, "Готово");
-        downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `SELM-AGRO_backup_${stamp}.json`);
+        downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `Voron-Technology_backup_${stamp}.json`);
       } else {
         if (!window.JSZip) throw new Error("Бібліотеку ZIP не завантажено. Перевірте інтернет-зʼєднання");
         const zip = new window.JSZip();
@@ -84,7 +84,7 @@ export async function render(root) {
         await Promise.all([worker(), worker(), worker()]);
         prog(96, "Пакування архіву…");
         const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" }, (m) => prog(96 + m.percent * 0.04, "Пакування архіву…"));
-        downloadBlob(blob, `SELM-AGRO_backup_${stamp}.zip`);
+        downloadBlob(blob, `Voron-Technology_backup_${stamp}.zip`);
         if (failed) toast(`Не вдалося додати ${failed} фото до архіву`, "error", 8000);
       }
       prog(100, `Готово: деталей ${parts.length}, записів ${records.length}, фотографій ${photos.length}, користувачів ${users.length}`);

@@ -40,20 +40,20 @@ export async function openRecordForm({ record = null, onSaved } = {}) {
         <div class="field-error"></div>
       </div>
       <div class="field" data-f="wb">
-        <label class="req" for="rf-wb">Вага партії ДО наплавки, кг</label>
-        <input id="rf-wb" inputmode="decimal" placeholder="напр. 125,5" value="${record ? esc(String(record.weight_before).replace(".", ",")) : ""}">
+        <label class="req" for="rf-wb">Вага ОДНІЄЇ деталі ДО наплавки, кг</label>
+        <input id="rf-wb" inputmode="decimal" placeholder="напр. 5,6" value="${record ? esc(String(record.weight_before).replace(".", ",")) : ""}">
         <div class="field-error"></div>
       </div>
       <div class="field" data-f="wa">
-        <label class="req" for="rf-wa">Вага партії ПІСЛЯ наплавки, кг</label>
-        <input id="rf-wa" inputmode="decimal" placeholder="напр. 131,2" value="${record ? esc(String(record.weight_after).replace(".", ",")) : ""}">
+        <label class="req" for="rf-wa">Вага ОДНІЄЇ деталі ПІСЛЯ наплавки, кг</label>
+        <input id="rf-wa" inputmode="decimal" placeholder="напр. 6,0" value="${record ? esc(String(record.weight_after).replace(".", ",")) : ""}">
         <div class="field-error"></div>
       </div>
     </div>
     <div class="field-hint" id="rf-gain" style="margin:-.4rem 0 1rem"></div>
 
     <div class="field" data-f="main">
-      <label class="req">Основна фотографія</label>
+      <label>Основна фотографія (необовʼязково)</label>
       <div id="rf-main-prev" class="photo-grid" style="margin-bottom:.5rem"></div>
       <input id="rf-main" type="file" accept="image/jpeg,image/png,image/webp">
       <div class="field-hint">JPG, PNG або WebP. Фото автоматично стискається перед завантаженням.</div>
@@ -85,11 +85,18 @@ export async function openRecordForm({ record = null, onSaved } = {}) {
     const n = normalizeName($f("#rf-part").value);
     $f("#rf-newhint").hidden = !n || knownNames.has(n.toLowerCase());
     const wb = parseWeight($f("#rf-wb").value), wa = parseWeight($f("#rf-wa").value);
+    const qn = Number($f("#rf-qty").value);
     const g = $f("#rf-gain");
-    if (!isNaN(wb) && !isNaN(wa) && wa >= wb) g.innerHTML = `Приріст ваги: <b class="green">${fmtNum(wa - wb)} кг</b>`;
-    else g.textContent = "";
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    if (!isNaN(wb) && !isNaN(wa) && wa >= wb) {
+      let h = `Приріст однієї деталі: <b class="green">${fmtNum(r3(wa - wb))} кг</b>`;
+      if (Number.isInteger(qn) && qn > 0) {
+        h += `<br>Усього (${qn} шт): до <b>${fmtNum(r3(wb * qn))}</b> кг · після <b>${fmtNum(r3(wa * qn))}</b> кг · приріст <b class="green">${fmtNum(r3((wa - wb) * qn))} кг</b>`;
+      }
+      g.innerHTML = h;
+    } else g.textContent = "";
   };
-  ["#rf-part", "#rf-wb", "#rf-wa"].forEach((s) => $f(s).addEventListener("input", updateHints));
+  ["#rf-part", "#rf-qty", "#rf-wb", "#rf-wa"].forEach((s) => $f(s).addEventListener("input", updateHints));
   updateHints();
 
   /* ---- фотографії ---- */
@@ -168,9 +175,6 @@ export async function openRecordForm({ record = null, onSaved } = {}) {
     if (isNaN(wa)) bad("wa", "Введіть число (до 3 знаків після коми)");
     if (!isNaN(wb) && !isNaN(wa) && wa < wb) bad("wa", "Вага після наплавки не може бути меншою за вагу до наплавки");
 
-    const keptMain = existing.some((p) => p.is_main && !removed.has(p.id));
-    if (!mainFile && !keptMain) bad("main", "Основна фотографія обовʼязкова");
-
     return ok ? { name, qty, date, wb, wa, note: $f("#rf-note").value.trim() || null } : null;
   }
 
@@ -190,13 +194,17 @@ export async function openRecordForm({ record = null, onSaved } = {}) {
         if (error) throw error;
         try {
           const rows = [];
-          const mainPath = await uploadPhoto(rec.id, mainFile); uploaded.push(mainPath);
-          rows.push({ record_id: rec.id, storage_path: mainPath, is_main: true });
+          if (mainFile) {
+            const mainPath = await uploadPhoto(rec.id, mainFile); uploaded.push(mainPath);
+            rows.push({ record_id: rec.id, storage_path: mainPath, is_main: true });
+          }
           for (const f of extraFiles) { const p = await uploadPhoto(rec.id, f); uploaded.push(p); rows.push({ record_id: rec.id, storage_path: p, is_main: false }); }
-          const { error: pe } = await sb.from("work_record_photos").insert(rows);
-          if (pe) throw pe;
+          if (rows.length) {
+            const { error: pe } = await sb.from("work_record_photos").insert(rows);
+            if (pe) throw pe;
+          }
         } catch (e) {
-          // відкат: не залишаємо запис без фотографій
+          // відкат: не залишаємо напівстворений запис
           await sb.from("work_records").delete().eq("id", rec.id);
           await removeFiles(uploaded);
           throw e;

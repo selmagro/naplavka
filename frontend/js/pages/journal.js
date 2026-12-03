@@ -21,9 +21,11 @@ export async function openRecordDetail(record, { isAdmin, onChanged }) {
       <div><div class="k">Дата</div><div class="v">${fmtDate(record.work_date)}</div></div>
       <div><div class="k">Найменування деталі</div><div class="v">${esc(record.parts?.name)}</div></div>
       <div><div class="k">Кількість</div><div class="v">${fmtInt(record.quantity)} шт</div></div>
-      <div><div class="k">Приріст ваги</div><div class="v green">+${fmtNum(record.weight_gain)} кг</div></div>
-      <div><div class="k">Вага до наплавки</div><div class="v">${fmtNum(record.weight_before)} кг</div></div>
-      <div><div class="k">Вага після наплавки</div><div class="v">${fmtNum(record.weight_after)} кг</div></div>
+      <div><div class="k">Вага 1 деталі до наплавки</div><div class="v">${fmtNum(record.weight_before)} кг</div></div>
+      <div><div class="k">Вага 1 деталі після наплавки</div><div class="v">${fmtNum(record.weight_after)} кг</div></div>
+      <div><div class="k">Загальна вага до (${fmtNum(record.weight_before)} × ${fmtInt(record.quantity)})</div><div class="v">${fmtNum(record.total_before)} кг</div></div>
+      <div><div class="k">Загальна вага після (${fmtNum(record.weight_after)} × ${fmtInt(record.quantity)})</div><div class="v">${fmtNum(record.total_after)} кг</div></div>
+      <div><div class="k">Приріст ваги (усього)</div><div class="v green">+${fmtNum(record.weight_gain)} кг</div></div>
     </div>
     <div class="k muted small" style="margin-bottom:.35rem">Примітка</div>
     <div class="note-full">${record.note ? esc(record.note) : '<span class="muted">—</span>'}</div>
@@ -113,15 +115,15 @@ export async function render(root, ctx) {
       const urls = await signedUrls(mains.map((p) => p?.storage_path || "")).catch(() => []);
       list.innerHTML = `
         <div class="table-wrap"><table class="rtable">
-          <thead><tr><th>Дата</th><th>Найменування деталі</th><th class="num">Кількість</th><th class="num">Вага до, кг</th><th class="num">Вага після, кг</th><th class="num">Приріст, кг</th><th>Фото</th><th>Примітка</th></tr></thead>
+          <thead><tr><th>Дата</th><th>Найменування деталі</th><th class="num">Кількість</th><th class="num">Вага до, кг (всього)</th><th class="num">Вага після, кг (всього)</th><th class="num">Приріст, кг (всього)</th><th>Фото</th><th>Примітка</th></tr></thead>
           <tbody>${rows.map((r, i) => `
             <tr class="clickable" data-i="${i}" tabindex="0">
               <td data-label="Дата">${fmtDate(r.work_date)}</td>
               <td data-label="Деталь"><b>${esc(r.parts?.name)}</b></td>
               <td class="num" data-label="Кількість">${fmtInt(r.quantity)}</td>
-              <td class="num" data-label="Вага до">${fmtNum(r.weight_before)}</td>
-              <td class="num" data-label="Вага після">${fmtNum(r.weight_after)}</td>
-              <td class="num green" data-label="Приріст"><b>+${fmtNum(r.weight_gain)}</b></td>
+              <td class="num" data-label="Вага до">${fmtNum(r.total_before)}<div class="muted small">${fmtNum(r.weight_before)} кг/шт</div></td>
+              <td class="num" data-label="Вага після">${fmtNum(r.total_after)}<div class="muted small">${fmtNum(r.weight_after)} кг/шт</div></td>
+              <td class="num green" data-label="Приріст"><b>+${fmtNum(r.weight_gain)}</b><div class="muted small">+${fmtNum(Math.round((r.weight_after - r.weight_before) * 1000) / 1000)} кг/шт</div></td>
               <td data-label="Фото">${urls[i] ? `<img class="thumb" loading="lazy" alt="Фото" src="${esc(urls[i])}">` : '<div class="thumb-empty">—</div>'}</td>
               <td class="note-cell" data-label="Примітка" title="${esc(r.note || "")}">${esc(r.note || "—")}</td>
             </tr>`).join("")}
